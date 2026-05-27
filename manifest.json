@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yadi</title>
+  <meta name="theme-color" content="#1a1a2e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Yadi" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f0f1a;
+      --surface: #1a1a2e;
+      --surface2: #22223a;
+      --accent: #c084fc;
+      --accent2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --dina: #f472b6;
+      --dina-bg: rgba(244,114,182,0.15);
+      --dina-border: rgba(244,114,182,0.35);
+      --yaro: #60a5fa;
+      --yaro-bg: rgba(96,165,250,0.15);
+      --yaro-border: rgba(96,165,250,0.35);
+      --text: #f1f0ff;
+      --muted: #8b8aad;
+      --border: rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overscroll-behavior: none; }
+
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 480px; margin: 0 auto; }
+
+    /* Header */
+    .header { padding: 56px 20px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .app-title { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--text); }
+    .add-fab { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #0f0f1a; font-size: 22px; font-weight: 300; transition: transform 0.15s, opacity 0.15s; }
+    .add-fab:active { transform: scale(0.93); }
+    .month-nav { display: flex; align-items: center; justify-content: space-between; }
+    .month-label { font-family: 'DM Serif Display', serif; font-size: 18px; color: var(--muted); }
+    .nav-btn { background: none; border: 1px solid var(--border); border-radius: 10px; padding: 6px 14px; color: var(--muted); cursor: pointer; font-size: 16px; }
+    .nav-btn:active { background: var(--surface2); }
+
+    /* Calendar */
+    .calendar { padding: 12px 12px 0; }
+    .day-labels { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 4px; }
+    .day-label { text-align: center; font-size: 11px; color: var(--muted); font-weight: 500; padding: 4px 0; text-transform: uppercase; letter-spacing: 0.05em; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .day-cell { aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column; align-items: center; padding: 4px 2px; cursor: pointer; position: relative; transition: background 0.1s; }
+    .day-cell:active { background: var(--surface2); }
+    .day-cell.other-month { opacity: 0.25; }
+    .day-cell.today .day-num { background: var(--accent); color: #0f0f1a; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .day-num { font-size: 13px; font-weight: 400; line-height: 26px; color: var(--text); }
+    .dots { display: flex; gap: 2px; margin-top: 2px; flex-wrap: wrap; justify-content: center; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; }
+    .dot-private { background: var(--accent2); }
+    .dot-shared { background: var(--green); }
+    .dot-pending { background: var(--amber); }
+    .dot-declined { background: var(--red); }
+    .dot-dina { background: var(--dina); }
+    .dot-yaro { background: var(--yaro); }
+
+    /* Scroll area */
+    .scroll { flex: 1; overflow-y: auto; padding: 0 16px 100px; }
+
+    /* Pending section */
+    .section-header { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; padding: 16px 0 8px; }
+    .event-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 8px; cursor: pointer; transition: background 0.1s; }
+    .event-card:active { background: var(--surface2); }
+    .event-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .event-name { font-size: 16px; font-weight: 500; color: var(--text); }
+    .event-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+    .badge-pending { background: rgba(251,191,36,0.15); color: var(--amber); border: 1px solid rgba(251,191,36,0.3); }
+    .badge-shared { background: rgba(52,211,153,0.15); color: var(--green); border: 1px solid rgba(52,211,153,0.3); }
+    .badge-private { background: rgba(129,140,248,0.15); color: var(--accent2); border: 1px solid rgba(129,140,248,0.3); }
+    .badge-declined { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+    .badge-dina { background: var(--dina-bg); color: var(--dina); border: 1px solid var(--dina-border); }
+    .badge-yaro { background: var(--yaro-bg); color: var(--yaro); border: 1px solid var(--yaro-border); }
+    .approve-row { display: flex; gap: 8px; margin-top: 12px; }
+    .approve-btn { flex: 1; padding: 9px; border-radius: 10px; border: none; cursor: pointer; font-size: 14px; font-family: 'DM Sans', sans-serif; font-weight: 500; background: rgba(52,211,153,0.15); color: var(--green); transition: background 0.1s; }
+    .approve-btn:active { background: rgba(52,211,153,0.3); }
+    .decline-btn { flex: 1; padding: 9px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; font-size: 14px; font-family: 'DM Sans', sans-serif; background: none; color: var(--muted); }
+    .decline-btn:active { background: var(--surface2); }
+
+    /* Modal */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: flex-end; justify-content: center; backdrop-filter: blur(4px); }
+    .overlay.open { display: flex; }
+    .sheet { background: var(--surface); border-radius: 24px 24px 0 0; padding: 20px 20px 40px; width: 100%; max-width: 480px; max-height: 90dvh; overflow-y: auto; }
+    .sheet-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+    .sheet-title { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 20px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; margin-bottom: 6px; }
+    .field input, .field textarea, .field select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; color: var(--text); font-size: 16px; font-family: 'DM Sans', sans-serif; outline: none; }
+    .field input:focus, .field textarea:focus, .field select { border-color: var(--accent); }
+    .field textarea { height: 80px; resize: none; }
+    .field select option { background: var(--surface2); }
+    .type-row { display: flex; gap: 8px; }
+    .type-opt { flex: 1; padding: 10px; border: 1px solid var(--border); border-radius: 12px; text-align: center; cursor: pointer; font-size: 14px; color: var(--muted); background: none; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+    .type-opt.sel-private { border-color: var(--accent2); color: var(--accent2); background: rgba(129,140,248,0.1); }
+    .type-opt.sel-shared { border-color: var(--accent); color: var(--accent); background: rgba(192,132,252,0.1); }
+    .save-btn { width: 100%; padding: 16px; background: var(--accent); color: #0f0f1a; border: none; border-radius: 14px; font-size: 16px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; margin-top: 8px; transition: opacity 0.15s; }
+    .save-btn:active { opacity: 0.8; }
+
+    /* Detail sheet */
+    .det-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .del-btn { flex: 1; padding: 12px; border: 1px solid rgba(248,113,113,0.4); border-radius: 12px; background: rgba(248,113,113,0.1); color: var(--red); font-size: 14px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+    .close-btn { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: none; color: var(--muted); font-size: 14px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+
+    /* Config screen */
+    .config-screen { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 200; padding: 60px 24px 40px; }
+    .config-screen.open { display: block; }
+    .config-title { font-family: 'DM Serif Display', serif; font-size: 28px; margin-bottom: 8px; }
+    .config-sub { color: var(--muted); font-size: 14px; margin-bottom: 32px; line-height: 1.6; }
+    .config-field { margin-bottom: 20px; }
+    .config-field label { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .config-field input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; color: var(--text); font-size: 15px; font-family: 'DM Sans', sans-serif; outline: none; }
+    .config-field input:focus { border-color: var(--accent); }
+    .config-save { width: 100%; padding: 16px; background: var(--accent); color: #0f0f1a; border: none; border-radius: 14px; font-size: 16px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+    .step-indicator { display: flex; gap: 6px; margin-bottom: 24px; }
+    .step { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+    .step.active { background: var(--accent); width: 24px; border-radius: 4px; }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 20px; font-size: 14px; color: var(--text); z-index: 500; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+
+    .loading { display: flex; align-items: center; justify-content: center; height: 100dvh; background: var(--bg); }
+    .loading-text { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--muted); }
+
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+    .realtime-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-left: 6px; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  </style>
+</head>
+<body>
+
+<div class="loading" id="loading">
+  <div class="loading-text">Agenda laden…</div>
+</div>
+
+<div class="config-screen" id="config-screen">
+  <div class="step-indicator">
+    <div class="step active" id="s1"></div>
+    <div class="step" id="s2"></div>
+  </div>
+  <div id="config-content"></div>
+</div>
+
+<div class="app" id="app" style="display:none">
+  <div class="header">
+    <div class="header-top">
+      <div class="app-title">Yadi <span class="realtime-dot"></span></div>
+      <button class="add-fab" onclick="openAdd()" aria-label="Toevoegen">+</button>
+    </div>
+    <div class="month-nav">
+      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+      <div class="month-label" id="month-label"></div>
+      <button class="nav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+  </div>
+
+  <div class="calendar">
+    <div class="day-labels">
+      <div class="day-label">Ma</div><div class="day-label">Di</div><div class="day-label">Wo</div>
+      <div class="day-label">Do</div><div class="day-label">Vr</div><div class="day-label">Za</div><div class="day-label">Zo</div>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+
+  <div class="scroll" id="scroll">
+    <div id="events-list"></div>
+  </div>
+</div>
+
+<!-- Add event sheet -->
+<div class="overlay" id="add-overlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Nieuw evenement</div>
+    <div class="field">
+      <label>Naam</label>
+      <input type="text" id="ev-name" placeholder="Bijv. filmavond" />
+    </div>
+    <div class="field">
+      <label>Datum</label>
+      <input type="date" id="ev-date" />
+    </div>
+    <div class="field">
+      <label>Type</label>
+      <div class="type-row">
+        <button class="type-opt sel-private" id="btn-priv" onclick="setType('private')">🔒 Privé</button>
+        <button class="type-opt" id="btn-shared" onclick="setType('shared')">🤝 Samen</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notitie (optioneel)</label>
+      <textarea id="ev-note" placeholder="Extra info…"></textarea>
+    </div>
+    <button class="save-btn" onclick="saveEvent()">Opslaan</button>
+  </div>
+</div>
+
+<!-- Detail sheet -->
+<div class="overlay" id="det-overlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div id="det-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MONTHS = ['Januari','Februari','Maart','April','Mei','Juni','Juli','Augustus','September','Oktober','November','December'];
+const today = new Date();
+let cur = { year: today.getFullYear(), month: today.getMonth() };
+let events = [];
+let selType = 'private';
+let detailId = null;
+let supabase, myName, channel;
+
+const CONFIG_KEY = 'agenda_config';
+
+function getConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null'); } catch { return null; }
+}
+function saveConfig(cfg) { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
+
+// Config flow
+let configStep = 1;
+const configSteps = [
+  {
+    title: 'Welkom! 👋',
+    sub: 'Voer je Supabase URL en API key in. Je vindt deze in je Supabase project onder Settings → API.',
+    fields: [
+      { id: 'cfg-url', label: 'Supabase URL', placeholder: 'https://xxxx.supabase.co' },
+      { id: 'cfg-key', label: 'Supabase anon key', placeholder: 'eyJhbGci…' },
+    ],
+    btn: 'Volgende →'
+  },
+  {
+    title: 'Wie ben jij?',
+    sub: 'Kies jouw naam. Je agenda krijgt jouw kleur.',
+    fields: [],
+    btn: null
+  }
+];
+
+function showConfigStep() {
+  const s = configSteps[configStep - 1];
+  [1,2].forEach(i => {
+    const el = document.getElementById('s'+i);
+    if(el) el.className = 'step' + (i <= configStep ? ' active' : '');
+  });
+
+  if(configStep === 2) {
+    document.getElementById('config-content').innerHTML = `
+      <div class="config-title">${s.title}</div>
+      <div class="config-sub">${s.sub}</div>
+      <div style="display:flex;gap:12px;margin-top:8px">
+        <button onclick="choosePerson('Dina')" style="flex:1;padding:24px 12px;border-radius:16px;border:2px solid #f472b6;background:rgba(244,114,182,0.12);color:#f472b6;font-size:18px;font-family:'DM Sans',sans-serif;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px">
+          <span style="font-size:36px">🩷</span> Dina
+        </button>
+        <button onclick="choosePerson('Yaro')" style="flex:1;padding:24px 12px;border-radius:16px;border:2px solid #60a5fa;background:rgba(96,165,250,0.12);color:#60a5fa;font-size:18px;font-family:'DM Sans',sans-serif;font-weight:500;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px">
+          <span style="font-size:36px">💙</span> Yaro
+        </button>
+      </div>`;
+    return;
+  }
+
+  document.getElementById('config-content').innerHTML = `
+    <div class="config-title">${s.title}</div>
+    <div class="config-sub">${s.sub}</div>
+    ${s.fields.map(f => `
+      <div class="config-field">
+        <label>${f.label}</label>
+        <input id="${f.id}" placeholder="${f.placeholder}" autocomplete="off" autocorrect="off" spellcheck="false" />
+      </div>
+    `).join('')}
+    <button class="config-save" onclick="nextConfigStep()">${s.btn}</button>
+  `;
+  const cfg = getConfig() || {};
+  if(configStep === 1) {
+    if(cfg.url) document.getElementById('cfg-url').value = cfg.url;
+    if(cfg.key) document.getElementById('cfg-key').value = cfg.key;
+  }
+}
+
+function choosePerson(name) {
+  const cfg = getConfig() || {};
+  cfg.name = name;
+  saveConfig(cfg);
+  document.getElementById('config-screen').classList.remove('open');
+  initApp(cfg);
+}
+
+function nextConfigStep() {
+  const cfg = getConfig() || {};
+  if(configStep === 1) {
+    const url = document.getElementById('cfg-url').value.trim();
+    const key = document.getElementById('cfg-key').value.trim();
+    if(!url || !key) { showToast('Vul beide velden in'); return; }
+    cfg.url = url; cfg.key = key;
+    saveConfig(cfg);
+    configStep = 2;
+    showConfigStep();
+  }
+}
+
+async function initApp(cfg) {
+  myName = cfg.name;
+  supabase = window.supabase.createClient(cfg.url, cfg.key);
+
+  // Test connection + fetch events
+  const { data, error } = await supabase.from('events').select('*').order('date', { ascending: true });
+  if(error) {
+    document.getElementById('loading').innerHTML = `<div style="text-align:center;padding:24px"><div class="loading-text" style="color:#f87171">Verbinding mislukt</div><div style="color:#8b8aad;font-size:14px;margin-top:8px">${error.message}</div><button onclick="location.reload()" style="margin-top:24px;padding:12px 24px;background:var(--accent);border:none;border-radius:12px;color:#0f0f1a;font-size:16px;cursor:pointer">Opnieuw proberen</button></div>`;
+    return;
+  }
+  events = data || [];
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  // Realtime
+  channel = supabase.channel('events-channel')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'events' }, payload => {
+      if(payload.eventType === 'INSERT') events.push(payload.new);
+      if(payload.eventType === 'UPDATE') { const i = events.findIndex(e=>e.id===payload.new.id); if(i>=0) events[i]=payload.new; }
+      if(payload.eventType === 'DELETE') events = events.filter(e=>e.id!==payload.old.id);
+      render();
+    })
+    .subscribe();
+
+  render();
+}
+
+function personClass(who) {
+  if(!who) return '';
+  const n = who.trim().toLowerCase();
+  if(n === 'dina') return 'dina';
+  if(n === 'yaro') return 'yaro';
+  return '';
+}
+
+function fmt(y, m, d) {
+  return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+
+function changeMonth(d) {
+  cur.month += d;
+  if(cur.month > 11) { cur.month = 0; cur.year++; }
+  if(cur.month < 0) { cur.month = 11; cur.year--; }
+  render();
+}
+
+function render() {
+  document.getElementById('month-label').textContent = MONTHS[cur.month] + ' ' + cur.year;
+  renderCalendar();
+  renderList();
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const first = new Date(cur.year, cur.month, 1);
+  let startDay = first.getDay(); if(startDay===0) startDay=7;
+  const daysInMonth = new Date(cur.year, cur.month+1, 0).getDate();
+  const prevDays = new Date(cur.year, cur.month, 0).getDate();
+
+  const addCell = (y, m, d, other) => {
+    const cell = document.createElement('div');
+    cell.className = 'day-cell' + (other?' other-month':'');
+    const ds = fmt(y,m,d);
+    const isToday = (y===today.getFullYear()&&m===today.getMonth()&&d===today.getDate());
+    if(isToday) cell.classList.add('today');
+    cell.innerHTML = `<div class="day-num">${d}</div><div class="dots">${
+      events.filter(e=>e.date===ds).map(e=>{
+        const pc = personClass(e.who);
+        const dotClass = e.type==='private' && pc ? `dot-${pc}` : `dot-${e.type}`;
+        return `<div class="dot ${dotClass}"></div>`;
+      }).join('')
+    }</div>`;
+    cell.onclick = () => { document.getElementById('ev-date').value=ds; openAdd(); };
+    grid.appendChild(cell);
+  };
+
+  for(let i=startDay-1;i>0;i--) addCell(cur.month===0?cur.year-1:cur.year, cur.month===0?11:cur.month-1, prevDays-i+1, true);
+  for(let d=1;d<=daysInMonth;d++) addCell(cur.year, cur.month, d, false);
+  const filled = (startDay-1)+daysInMonth;
+  const rem = Math.ceil(filled/7)*7-filled;
+  for(let d=1;d<=rem;d++) addCell(cur.month===11?cur.year+1:cur.year, cur.month===11?0:cur.month+1, d, true);
+}
+
+function renderList() {
+  const list = document.getElementById('events-list');
+  const pending = events.filter(e=>e.type==='pending');
+  const upcoming = events.filter(e=>e.type!=='declined').sort((a,b)=>a.date.localeCompare(b.date));
+
+  let html = '';
+  if(pending.length) {
+    html += `<div class="section-header">⏳ Wacht op goedkeuring</div>`;
+    pending.forEach(e => {
+      html += `<div class="event-card" onclick="showDetail(${e.id})">
+        <div class="event-card-top">
+          <div><div class="event-name">${e.name}</div><div class="event-meta">${formatDate(e.date)} · Voorgesteld door ${e.who}</div>${e.note?`<div class="event-meta" style="margin-top:2px">${e.note}</div>`:''}</div>
+          <span class="badge badge-pending">In afwachting</span>
+        </div>
+        <div class="approve-row">
+          <button class="approve-btn" onclick="event.stopPropagation();approveEv(${e.id})">✓ Goedkeuren</button>
+          <button class="decline-btn" onclick="event.stopPropagation();declineEv(${e.id})">Weigeren</button>
+        </div>
+      </div>`;
+    });
+  }
+
+  const thisMonth = upcoming.filter(e => e.date.startsWith(fmt(cur.year, cur.month, 1).slice(0,7)));
+  if(thisMonth.length) {
+    html += `<div class="section-header">${MONTHS[cur.month]}</div>`;
+    thisMonth.forEach(e => {
+      const pc = personClass(e.who);
+      const badgeClass = e.type==='private' && pc ? `badge-${pc}` : `badge-${e.type}`;
+      const badgeText = e.type==='private' && e.who ? `Privé · ${e.who}` : badgeLabel(e.type);
+      html += `<div class="event-card" onclick="showDetail(${e.id})">
+        <div class="event-card-top">
+          <div><div class="event-name">${e.name}</div><div class="event-meta">${formatDate(e.date)}</div>${e.note?`<div class="event-meta" style="margin-top:2px">${e.note}</div>`:''}</div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+      </div>`;
+    });
+  } else if(!pending.length) {
+    html += `<div class="empty-state">Geen evenementen deze maand.<br>Tik op + om iets toe te voegen.</div>`;
+  }
+
+  list.innerHTML = html;
+}
+
+function badgeLabel(t) {
+  return {private:'Privé',shared:'Samen',pending:'In afwachting',declined:'Geweigerd'}[t]||t;
+}
+
+function formatDate(d) {
+  const [y,m,day] = d.split('-');
+  return `${parseInt(day)} ${MONTHS[parseInt(m)-1]}`;
+}
+
+// Add event
+function openAdd() {
+  if(!document.getElementById('ev-date').value) {
+    const t=today; document.getElementById('ev-date').value=fmt(t.getFullYear(),t.getMonth(),t.getDate());
+  }
+  document.getElementById('ev-name').value='';
+  document.getElementById('ev-note').value='';
+  setType('private');
+  document.getElementById('add-overlay').classList.add('open');
+}
+function closeAdd() { document.getElementById('add-overlay').classList.remove('open'); }
+
+function setType(t) {
+  selType = t;
+  document.getElementById('btn-priv').className='type-opt'+(t==='private'?' sel-private':'');
+  document.getElementById('btn-shared').className='type-opt'+(t==='shared'?' sel-shared':'');
+}
+
+async function saveEvent() {
+  const name = document.getElementById('ev-name').value.trim();
+  const date = document.getElementById('ev-date').value;
+  if(!name||!date) { showToast('Naam en datum zijn verplicht'); return; }
+  const note = document.getElementById('ev-note').value.trim();
+  const type = selType==='shared'?'pending':'private';
+  const { error } = await supabase.from('events').insert([{ name, date, type, who: myName, note }]);
+  if(error) { showToast('Opslaan mislukt: '+error.message); return; }
+  closeAdd();
+  showToast(selType==='shared'?'Voorstel verstuurd! 🎉':'Evenement toegevoegd ✓');
+}
+
+async function approveEv(id) {
+  await supabase.from('events').update({ type: 'shared' }).eq('id', id);
+  showToast('Goedgekeurd! 🎉');
+}
+async function declineEv(id) {
+  await supabase.from('events').update({ type: 'declined' }).eq('id', id);
+  showToast('Geweigerd');
+}
+
+function showDetail(id) {
+  detailId = id;
+  const e = events.find(x=>x.id===id);
+  if(!e) return;
+  const pc = personClass(e.who);
+  const badgeClass = e.type==='private' && pc ? `badge-${pc}` : `badge-${e.type}`;
+  document.getElementById('det-content').innerHTML = `
+    <div class="sheet-title">${e.name}</div>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:6px">${formatDate(e.date)} · <span class="badge ${badgeClass}" style="font-size:12px">${badgeLabel(e.type)}</span></p>
+    ${e.who?`<p style="color:var(--muted);font-size:14px;margin-bottom:6px">Door: ${e.who}</p>`:''}
+    ${e.note?`<p style="color:var(--text);font-size:15px;margin:12px 0">${e.note}</p>`:''}
+    <div class="det-actions">
+      <button class="close-btn" onclick="document.getElementById('det-overlay').classList.remove('open')">Sluiten</button>
+      <button class="del-btn" onclick="deleteEv()">Verwijderen</button>
+    </div>`;
+  document.getElementById('det-overlay').classList.add('open');
+}
+
+async function deleteEv() {
+  await supabase.from('events').delete().eq('id', detailId);
+  document.getElementById('det-overlay').classList.remove('open');
+  showToast('Verwijderd');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// Close overlays on backdrop click
+document.getElementById('add-overlay').addEventListener('click', e => { if(e.target===document.getElementById('add-overlay')) closeAdd(); });
+document.getElementById('det-overlay').addEventListener('click', e => { if(e.target===document.getElementById('det-overlay')) document.getElementById('det-overlay').classList.remove('open'); });
+
+// Boot
+(function() {
+  const cfg = getConfig();
+  if(cfg && cfg.url && cfg.key && cfg.name) {
+    initApp(cfg);
+  } else {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('config-screen').classList.add('open');
+    showConfigStep();
+  }
+})();
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
+</body>
+</html>

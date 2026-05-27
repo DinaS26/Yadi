@@ -1,0 +1,83 @@
+# 📅 Onze Agenda — Installatie-instructies
+
+Volg deze stappen om de app online te zetten. Duurt ongeveer 15 minuten.
+
+---
+
+## Stap 1: Database aanmaken (Supabase)
+
+1. Ga naar [supabase.com](https://supabase.com) en maak een gratis account
+2. Klik op **"New project"** en geef het een naam (bijv. "onze-agenda")
+3. Kies een wachtwoord en een regio (bijv. West Europe)
+4. Wacht tot het project is aangemaakt (~1 minuut)
+
+### Tabel aanmaken:
+5. Ga in je project naar **"SQL Editor"** (linkerzijbalk)
+6. Kopieer en plak dit SQL-commando en klik op **"Run"**:
+
+```sql
+create table events (
+  id bigint generated always as identity primary key,
+  name text not null,
+  date text not null,
+  type text not null default 'private',
+  who text,
+  note text,
+  created_at timestamptz default now()
+);
+
+alter table events enable row level security;
+
+create policy "Iedereen kan lezen" on events for select using (true);
+create policy "Iedereen kan toevoegen" on events for insert with check (true);
+create policy "Iedereen kan updaten" on events for update using (true);
+create policy "Iedereen kan verwijderen" on events for delete using (true);
+```
+
+### API-sleutels ophalen:
+7. Ga naar **Settings → API** (linkerzijbalk)
+8. Kopieer de **"Project URL"** (bijv. `https://abcd1234.supabase.co`)
+9. Kopieer de **"anon public"** key (lange tekst die begint met `eyJ...`)
+
+---
+
+## Stap 2: App online zetten (Netlify)
+
+1. Ga naar [netlify.com](https://netlify.com) en maak een gratis account
+2. Klik op **"Add new site → Deploy manually"**
+3. Sleep de map `agenda-app` (de hele map) naar het upload-vak
+4. Netlify geeft je een link zoals `https://jouw-naam-123.netlify.app`
+
+---
+
+## Stap 3: App instellen
+
+1. Open de link van Netlify op je telefoon
+2. De app vraagt om je **Supabase URL** en **API key** — voer die in (uit stap 1)
+3. Voer je naam in
+4. Deel de link met je vriend/vriendin — zij doen hetzelfde
+
+### Installeren op iPhone:
+- Open de link in **Safari**
+- Tik op het **Deel-icoon** (vierkantieje met pijltje omhoog)
+- Kies **"Zet op beginscherm"**
+
+### Installeren op Android:
+- Open de link in **Chrome**
+- Tik op de drie puntjes rechtsboven
+- Kies **"Toevoegen aan startscherm"**
+
+---
+
+## Klaar! 🎉
+
+Jullie gebruiken nu dezelfde database. Alles wat één persoon toevoegt, ziet de ander meteen (realtime).
+
+**Hoe werkt het goedkeuren?**
+- Voeg een "Samen"-evenement toe → het staat als "in afwachting"
+- De ander opent de app en ziet het voorstel → goedkeuren of weigeren
+- Na goedkeuring is het bevestigd op de agenda
+
+---
+
+*Problemen? Controleer of je de juiste Supabase URL en key hebt ingevuld.*
